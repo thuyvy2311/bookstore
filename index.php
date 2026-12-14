@@ -1,17 +1,39 @@
 <?php
-$books = [
-    ["id" => "S01", "title" => "Phát triển phần mềm nguồn mở", "author" => "Nguyễn Văn A", "price" => "120.000 đ"],
-    ["id" => "S02", "title" => "Lập trình Web với PHP & MySQL", "author" => "Trần Thị B", "price" => "150.000 đ"],
-    ["id" => "S03", "title" => "Thực hành Docker & Microservices", "author" => "Lê Văn C", "price" => "185.000 đ"],
-    ["id" => "S04", "title" => "Quản trị mã nguồn với Git & CI/CD", "author" => "Phạm Minh D", "price" => "135.000 đ"],
-    ["id" => "S05", "title" => "Xây dựng ứng dụng ASP.NET Core MVC", "author" => "Hoàng Gia E", "price" => "195.000 đ"]
-];
+// Kết nối cơ sở dữ liệu SQLite qua PDO
+$db = new PDO('sqlite:' . __DIR__ . '/bookstore.db');
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
+// Tạo bảng books và thêm dữ liệu mẫu nếu chưa có
+$db->exec("CREATE TABLE IF NOT EXISTS books (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    author TEXT NOT NULL,
+    price TEXT NOT NULL
+)");
+
+$count = $db->query("SELECT COUNT(*) FROM books")->fetchColumn();
+if ($count == 0) {
+    $stmt = $db->prepare("INSERT INTO books (id, title, author, price) VALUES (?, ?, ?, ?)");
+    $sampleData = [
+        ["S01", "Phát triển phần mềm nguồn mở", "Nguyễn Văn A", "120.000 đ"],
+        ["S02", "Lập trình Web với PHP & Database", "Trần Thị B", "150.000 đ"],
+        ["S03", "Thực hành Docker & Microservices", "Lê Văn C", "185.000 đ"],
+        ["S04", "Quản trị mã nguồn với Git & CI/CD", "Phạm Minh D", "135.000 đ"],
+        ["S05", "Xây dựng ứng dụng ASP.NET Core MVC", "Hoàng Gia E", "195.000 đ"]
+    ];
+    foreach ($sampleData as $row) {
+        $stmt->execute($row);
+    }
+}
+
+// Truy vấn dữ liệu từ database (có hỗ trợ tìm kiếm)
 $keyword = isset($_GET['q']) ? trim($_GET['q']) : '';
 if ($keyword !== '') {
-    $books = array_filter($books, function($b) use ($keyword) {
-        return stripos($b['title'], $keyword) !== false || stripos($b['author'], $keyword) !== false;
-    });
+    $stmt = $db->prepare("SELECT * FROM books WHERE title LIKE ? OR author LIKE ?");
+    $stmt->execute(["%$keyword%", "%$keyword%"]);
+    $books = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} else {
+    $books = $db->query("SELECT * FROM books")->fetchAll(PDO::FETCH_ASSOC);
 }
 ?>
 <!DOCTYPE html>
@@ -22,9 +44,10 @@ if ($keyword !== '') {
     <style>
         body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; background: #f8f9fa; }
         .header { background: #2c3e50; color: #fff; padding: 20px; border-radius: 8px; }
+        .badge { display: inline-block; background: #27ae60; padding: 4px 10px; border-radius: 4px; font-size: 13px; margin-top: 8px; }
         .search-box { margin: 20px 0; display: flex; gap: 10px; }
         input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
-        button { padding: 10px 20px; background: #27ae60; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button { padding: 10px 20px; background: #2980b9; color: white; border: none; border-radius: 5px; cursor: pointer; }
         table { width: 100%; border-collapse: collapse; background: white; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
         th, td { padding: 12px 15px; border-bottom: 1px solid #eee; text-align: left; }
         th { background: #34495e; color: white; }
@@ -33,7 +56,8 @@ if ($keyword !== '') {
 <body>
     <div class="header">
         <h2>Hệ Thống Quản Lý Nhà Sách (Bookstore)</h2>
-        <p>Sinh viên thực hiện: <strong>Nguyễn Thị Thúy Vy</strong> | MSSV: <strong>DH52302352</strong></p>
+        <p>Sinh viên: <strong>Nguyễn Thị Thúy Vy</strong> | MSSV: <strong>DH52302352</strong></p>
+        <span class="badge">Trạng thái Database: Kết nối PDO SQLite thành công</span>
     </div>
 
     <form class="search-box" method="GET">
@@ -56,10 +80,10 @@ if ($keyword !== '') {
             <?php else: ?>
                 <?php foreach ($books as $book): ?>
                 <tr>
-                    <td><?= $book['id'] ?></td>
-                    <td><strong><?= $book['title'] ?></strong></td>
-                    <td><?= $book['author'] ?></td>
-                    <td><?= $book['price'] ?></td>
+                    <td><?= htmlspecialchars($book['id']) ?></td>
+                    <td><strong><?= htmlspecialchars($book['title']) ?></strong></td>
+                    <td><?= htmlspecialchars($book['author']) ?></td>
+                    <td><?= htmlspecialchars($book['price']) ?></td>
                 </tr>
                 <?php endforeach; ?>
             <?php endif; ?>
